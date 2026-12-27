@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "xingtu-scheduler",
+  "displayName": "星图调度台",
+  "version": "1.0.0",
+  "description": "在 Antigravity 中一键查看本机 ZCode 分身、WorkBuddy、豆包额度，并通过侧边栏或内嵌卡片智能分发与盯盘任务。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开星图调度台侧边栏，查看当前空闲的 ZCode 分身与剩余额度",
+    "用星图调度台把当前需求智能分发给空闲的分身执行",
+    "查看星图调度台最近任务的执行进度和复核结果"
+  ],
+  "author": {
+    "name": "Agent Scheduler"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/8TonyT/xingtu-scheduler-plugin",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/8TonyT/xingtu-scheduler-plugin.git"
+  },
+  "keywords": [
+    "scheduler",
+    "zcode",
+    "dispatch",
+    "multi-agent",
+    "mcp-app"
+  ]
+}

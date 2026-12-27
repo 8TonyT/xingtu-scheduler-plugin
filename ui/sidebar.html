@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星图调度台</title>
+<style>
+  :root {
+    --bg: var(--color-background-primary, #0f1117);
+    --surface: var(--color-background-secondary, #161923);
+    --surface-hover: #1d2230;
+    --border: var(--color-border-primary, rgba(255, 255, 255, 0.1));
+    --text: var(--color-text-primary, #eef2ff);
+    --muted: var(--color-text-secondary, #94a3b8);
+    --accent: #4f6ef7;
+    --accent-hover: #6380ff;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --radius: 10px;
+  }
+  [data-theme="light"] {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-hover: #f1f5f9;
+    --border: rgba(15, 23, 42, 0.14);
+    --text: #0f172a;
+    --muted: #475569;
+  }
+  [data-theme="dark"] {
+    --bg: #0f1117;
+    --surface: #161923;
+    --surface-hover: #1d2230;
+    --border: rgba(255, 255, 255, 0.1);
+    --text: #eef2ff;
+    --muted: #94a3b8;
+  }
+  select {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 7px;
+    font: inherit;
+    font-size: 12px;
+    outline: none;
+  }
+  select:focus { border-color: var(--accent); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 14px;
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .title {
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pill {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .pill.ok { color: var(--green); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.08); }
+  .pill.err { color: var(--red); border-color: rgba(248, 113, 113, 0.35); background: rgba(248, 113, 113, 0.08); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
+  .dot.green { background: var(--green); }
+  .dot.amber { background: var(--amber); }
+  .dot.red { background: var(--red); }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-hover); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary {
+    width: 100%;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    background: linear-gradient(135deg, #4f6ef7, #6366f1);
+    box-shadow: 0 4px 14px rgba(79, 110, 247, 0.32);
+  }
+  .btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #5c7aff, #7477ff); }
+
+  .composer {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px;
+    margin-bottom: 14px;
+  }
+  textarea, input[type="text"] {
+    width: 100%;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 9px;
+    font: inherit;
+    outline: none;
+  }
+  textarea { min-height: 64px; resize: vertical; margin-bottom: 8px; }
+  textarea:focus, input[type="text"]:focus { border-color: var(--accent); }
+  .row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chip {
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .chip.active { color: #fff; background: var(--accent); border-color: var(--accent); }
+
+  .section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 14px 0 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card-list { display: flex; flex-direction: column; gap: 8px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 11px;
+  }
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card-name {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 500;
+    min-width: 0;
+  }
+  .card-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .bar-track {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.2);
+    margin-top: 7px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--green);
+    transition: width 0.25s ease;
+  }
+  .bar-fill.amber { background: var(--amber); }
+  .toast {
+    margin-top: 8px;
+    padding: 7px 9px;
+    border-radius: 7px;
+    font-size: 12px;
+    background: rgba(79, 110, 247, 0.14);
+    border: 1px solid rgba(79, 110, 247, 0.35);
+    display: none;
+  }
+  .toast.show { display: block; }
+  .toast.error { background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.35); color: var(--red); }
+  .empty { color: var(--muted); font-size: 12px; padding: 10px; text-align: center; border: 1px dashed var(--border); border-radius: var(--radius); }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">
+      <span>✦ 星图调度台</span>
+      <span id="connPill" class="pill"><span class="dot"></span><span>连接中</span></span>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button id="themeBtn" class="btn" type="button" title="切换浅色 / 深色">浅/深</button>
+      <button id="refreshBtn" class="btn" type="button">刷新</button>
+    </div>
+  </div>
+
+  <div class="composer">
+    <textarea id="docInput" placeholder="输入要分发的任务描述（支持 Markdown）..."></textarea>
+    <div class="row">
+      <input id="cwdInput" type="text" placeholder="工作目录（可选，例如 F:\project）">
+      <select id="effortSelect" title="思考强度（支持平台生效）" style="flex:none;width:96px">
+        <option value="">强度：默认</option>
+        <option value="low">低 (low)</option>
+        <option value="medium">中 (medium)</option>
+        <option value="high">高 (high)</option>
+        <option value="max">最高 (max)</option>
+      </select>
+    </div>
+    <div class="presets" id="presetBar">
+      <button class="chip active" data-preset="sub-first" type="button">订阅优先</button>
+      <button class="chip" data-preset="free-first" type="button">免费优先</button>
+      <button class="chip" data-preset="smart-split" type="button">智能拆活</button>
+    </div>
+    <button id="smartBtn" class="btn btn-primary" type="button">✦ 智能分发（自动选空闲分身）</button>
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <div class="section-title">
+    <span>执行器与 ZCode 分身</span>
+    <span id="instCount">0</span>
+  </div>
+  <div id="instList" class="card-list">
+    <div class="empty">正在读取本机分身与额度...</div>
+  </div>
+
+  <div class="section-title">
+    <span>最近任务</span>
+    <span id="jobCount">0</span>
+  </div>
+  <div id="jobList" class="card-list">
+    <div class="empty">暂无任务记录</div>
+  </div>
+
+<script>
+(() => {
+  let reqId = 1;
+  const pending = new Map();
+  let selectedPreset = 'sub-first';
+  let state = { connected: false, instances: [], recentJobs: [] };
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function postRpc(payload) {
+    window.parent.postMessage(payload, '*');
+  }
+
+  function rpcRequest(method, params = {}) {
+    const id = reqId++;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      postRpc({ jsonrpc: '2.0', id, method, params });
+    });
+  }
+
+  function getSavedTheme() {
+    try { const v = localStorage.getItem('xingtu-theme'); return v === 'light' || v === 'dark' ? v : null; } catch { return null; }
+  }
+  function setTheme(theme, save = false) {
+    if (theme === 'light' || theme === 'dark') {
+      document.documentElement.setAttribute('data-theme', theme);
+      $('themeBtn').textContent = theme === 'light' ? '浅色' : '深色';
+      if (save) { try { localStorage.setItem('xingtu-theme', theme); } catch {} }
+    }
+  }
+  function applyTheme(ctx) {
+    if (getSavedTheme()) return;
+    const theme = ctx?.theme;
+    if (theme === 'light' || theme === 'dark') setTheme(theme, false);
+  }
+  const initTheme = getSavedTheme();
+  if (initTheme) setTheme(initTheme, false);
+
+  function showToast(msg, isError = false) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.className = 'toast show' + (isError ? ' error' : '');
+  }
+
+  function extractPayload(result) {
+    if (!result) return null;
+    if (result.structuredContent && typeof result.structuredContent === 'object') return result.structuredContent;
+    const text = result.content?.[0]?.text;
+    if (typeof text === 'string') {
+      try { return JSON.parse(text); } catch { return { error: text }; }
+    }
+    return null;
+  }
+
+  function render() {
+    const pill = $('connPill');
+    if (state.connected) {
+      pill.className = 'pill ok';
+      pill.innerHTML = '<span class="dot green"></span><span>Sidecar 运行中</span>';
+    } else {
+      pill.className = 'pill err';
+      pill.innerHTML = '<span class="dot red"></span><span>未连接</span>';
+    }
+
+    const list = state.instances || [];
+    $('instCount').textContent = String(list.length + 2);
+    const cards = [];
+
+    for (const inst of list) {
+      const rem = Number(inst.totalRemaining ?? 0);
+      const pct = Math.max(4, Math.min(100, rem > 100 ? 100 : rem));
+      const busy = Boolean(inst.running);
+      const statusText = busy ? '运行中' : '空闲';
+      const dotClass = busy ? 'amber' : 'green';
+      const fillClass = busy ? 'amber' : '';
+      const sub = [inst.accountName || inst.id, `剩余 ${rem}`].filter(Boolean).join(' · ');
+      cards.push(`
+        <div class="card">
+          <div class="card-top">
+            <div class="card-name">
+              <span class="dot ${dotClass}"></span>
+              <span>${esc(inst.label || inst.id)} · ${statusText}</span>
+            </div>
+            <button class="btn" data-direct-agent="zcode" data-direct-instance="${esc(inst.id)}" type="button">派给它</button>
+          </div>
+          <div class="meta">${esc(sub)}</div>
+          <div class="bar-track"><div class="bar-fill ${fillClass}" style="width:${pct}%"></div></div>
+        </div>
+      `);
+    }
+
+    cards.push(`
+      <div class="card">
+        <div class="card-top">
+          <div class="card-name"><span class="dot green"></span><span>WorkBuddy · 备选执行器</span></div>
+          <button class="btn" data-direct-agent="workbuddy" type="button">派给它</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-top">
+          <div class="card-name"><span class="dot green"></span><span>豆包 · 免费额度兜底</span></div>
+          <button class="btn" data-direct-agent="doubao" type="button">派给它</button>
+        </div>
+      </div>
+    `);
+    $('instList').innerHTML = cards.join('');
+
+    const jobs = state.recentJobs || [];
+    $('jobCount').textContent = String(jobs.length);
+    if (!jobs.length) {
+      $('jobList').innerHTML = '<div class="empty">暂无任务记录</div>';
+    } else {
+      const statusMap = { running: '进行中', queued: '排队中', 'waiting-plan': '等套餐', done: '已完成', failed: '失败', stopped: '已停止', scheduled: '已排期' };
+      $('jobList').innerHTML = jobs.map((j) => {
+        const active = ['running', 'queued', 'waiting-plan', 'scheduled'].includes(j.status);
+        const label = statusMap[j.status] || j.status || '未知';
+        return `
+          <div class="card">
+            <div class="card-top">
+              <div class="card-name">
+                <span class="dot ${j.status === 'running' ? 'green' : j.status === 'failed' ? 'red' : 'amber'}"></span>
+                <span>${esc(j.title || j.id)}</span>
+              </div>
+              ${active ? `<button class="btn" data-stop-job="${esc(j.id)}" type="button">停止</button>` : `<span class="pill">${esc(label)}</span>`}
+            </div>
+            <div class="meta">${esc([j.agent, j.instance, label].filter(Boolean).join(' · '))}</div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  function applySnapshot(data) {
+    if (!data || data.error) {
+      state.connected = false;
+      render();
+      if (data?.error) showToast(data.error, true);
+      return;
+    }
+    state.connected = true;
+    state.instances = data.zcode?.instances || [];
+    state.recentJobs = data.recentJobs || state.recentJobs || [];
+    if (data.defaultCwd && !$('cwdInput').value) $('cwdInput').value = data.defaultCwd;
+    if (data.draftDoc && !$('docInput').value) $('docInput').value = data.draftDoc;
+    render();
+  }
+
+  async function refresh(force = false) {
+    $('refreshBtn').disabled = true;
+    try {
+      const res = await rpcRequest('tools/call', { name: 'scheduler_console', arguments: { refresh: force } });
+      applySnapshot(extractPayload(res));
+    } catch (e) {
+      state.connected = false;
+      render();
+      showToast(e?.message || '刷新失败', true);
+    } finally {
+      $('refreshBtn').disabled = false;
+    }
+  }
+
+  async function dispatchTask(extra = {}) {
+    const doc = $('docInput').value.trim();
+    if (!doc) {
+      showToast('请先输入任务描述', true);
+      $('docInput').focus();
+      return;
+    }
+    const args = { doc, runNow: true, ...extra };
+    const cwd = $('cwdInput').value.trim();
+    if (cwd) args.cwd = cwd;
+    const effort = $('effortSelect').value;
+    if (effort) args.effort = effort;
+    if (!extra.agent && !extra.instance) args.presetId = selectedPreset;
+
+    $('smartBtn').disabled = true;
+    showToast('正在派发任务...');
+    try {
+      const res = await rpcRequest('tools/call', { name: 'scheduler_dispatch', arguments: args });
+      const data = extractPayload(res);
+      if (res?.isError || data?.error) {
+        showToast(data?.error || '派发失败', true);
+      } else {
+        const target = [data.agent, data.instance].filter(Boolean).join(' / ') || '自动队列';
+        showToast(`已派发：${data.id} → ${target}`);
+        rpcRequest('ui/update-model-context', {
+          content: [{ type: 'text', text: `用户已通过星图调度台侧边栏派发任务 ${data.id}（目标：${target}，状态：${data.status}）。` }],
+        }).catch(() => {});
+        await refresh(false);
+      }
+    } catch (e) {
+      showToast(e?.message || '派发请求异常', true);
+    } finally {
+      $('smartBtn').disabled = false;
+    }
+  }
+
+  $('presetBar').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-preset]');
+    if (!btn) return;
+    selectedPreset = btn.getAttribute('data-preset');
+    for (const el of $('presetBar').querySelectorAll('.chip')) {
+      el.classList.toggle('active', el === btn);
+    }
+  });
+
+  $('smartBtn').addEventListener('click', () => dispatchTask());
+  $('refreshBtn').addEventListener('click', () => refresh(true));
+  $('themeBtn').addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+    setTheme(cur === 'light' ? 'dark' : 'light', true);
+  });
+
+  document.body.addEventListener('click', async (e) => {
+    const directBtn = e.target.closest('[data-direct-agent]');
+    if (directBtn) {
+      const agent = directBtn.getAttribute('data-direct-agent');
+      const instance = directBtn.getAttribute('data-direct-instance');
+      dispatchTask(instance ? { agent, instance } : { agent });
+      return;
+    }
+    const stopBtn = e.target.closest('[data-stop-job]');
+    if (stopBtn) {
+      const jobId = stopBtn.getAttribute('data-stop-job');
+      stopBtn.disabled = true;
+      try {
+        await rpcRequest('tools/call', { name: 'scheduler_stop', arguments: { jobId } });
+        showToast(`已停止任务 ${jobId}`);
+        await refresh(false);
+      } catch (err) {
+        showToast(err?.message || '停止失败', true);
+      } finally {
+        stopBtn.disabled = false;
+      }
+    }
+  });
+
+  window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.id !== undefined && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message || 'RPC Error'));
+      else resolve(msg.result);
+      return;
+    }
+    if (msg.method === 'ui/notifications/host-context-changed') {
+      applyTheme(msg.params);
+    } else if (msg.method === 'ui/notifications/tool-result') {
+      applySnapshot(extractPayload(msg.params));
+    } else if (msg.method === 'ui/resource-teardown' && msg.id !== undefined) {
+      postRpc({ jsonrpc: '2.0', id: msg.id, result: {} });
+    }
+  });
+
+  rpcRequest('ui/initialize', {
+    protocolVersion: '2026-01-26',
+    appInfo: { name: 'xingtu-scheduler-sidebar', version: '1.0.0' },
+    appCapabilities: {},
+  })
+    .then((res) => {
+      applyTheme(res?.hostContext);
+      postRpc({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
+      refresh(false);
+    })
+    .catch(() => {
+      // Standalone preview fallback
+      render();
+    });
+})();
+</script>
+</body>
+</html>

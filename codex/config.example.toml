@@ -1,0 +1,5 @@
+# 复制下面段落到你的 ~/.codex/config.toml 中，并把路径改为你的实际安装位置
+
+[mcp_servers.agent-scheduler]
+command = 'node'
+args = ['<AGENT_SCHEDULER_ROOT>/mcp-server.mjs']

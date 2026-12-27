@@ -1,0 +1,8 @@
+{
+  "display_name": "星图调度台后台服务",
+  "command": "node",
+  "args": [
+    "../../scripts/start-server.mjs"
+  ],
+  "restart_policy": "on-failure"
+}

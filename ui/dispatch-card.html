@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星图快捷分发</title>
+<style>
+  :root {
+    --bg: var(--color-background-secondary, #141824);
+    --border: var(--color-border-primary, rgba(255, 255, 255, 0.12));
+    --text: var(--color-text-primary, #eef2ff);
+    --muted: var(--color-text-secondary, #94a3b8);
+    --accent: #4f6ef7;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+  }
+  [data-theme="light"] {
+    --bg: var(--color-background-secondary, #ffffff);
+    --border: var(--color-border-primary, rgba(15, 23, 42, 0.12));
+    --text: var(--color-text-primary, #0f172a);
+    --muted: var(--color-text-secondary, #64748b);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 4px;
+    background: transparent;
+    color: var(--text);
+    font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .brand { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .badge.ok { color: var(--green); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.1); }
+  .badge.err { color: var(--red); border-color: rgba(248, 113, 113, 0.35); background: rgba(248, 113, 113, 0.1); }
+  .title { font-weight: 500; margin-bottom: 4px; }
+  .meta { font-size: 12px; color: var(--muted); margin-bottom: 10px; word-break: break-all; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 5px 11px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #4f6ef7, #6366f1);
+    border: none;
+    color: #fff;
+    font-weight: 500;
+  }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+</style>
+</head>
+<body>
+  <div class="card" id="root">
+    <div class="top">
+      <div class="brand">✦ 星图快捷分发</div>
+      <span id="statusBadge" class="badge">等待结果</span>
+    </div>
+    <div id="jobTitle" class="title">正在派发任务...</div>
+    <div id="jobMeta" class="meta"></div>
+    <div class="actions">
+      <button id="refreshBtn" class="btn btn-primary" type="button">刷新状态</button>
+      <button id="stopBtn" class="btn" type="button" hidden>停止任务</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  let reqId = 1;
+  const pending = new Map();
+  let currentJob = null;
+  const $ = (id) => document.getElementById(id);
+
+  function postRpc(payload) {
+    window.parent.postMessage(payload, '*');
+  }
+  function rpcRequest(method, params = {}) {
+    const id = reqId++;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      postRpc({ jsonrpc: '2.0', id, method, params });
+    });
+  }
+  function reportSize() {
+    const h = Math.min(800, Math.max(120, Math.ceil(document.body.scrollHeight + 8)));
+    postRpc({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height: h } });
+  }
+  function extractPayload(result) {
+    if (!result) return null;
+    if (result.structuredContent && typeof result.structuredContent === 'object') return result.structuredContent;
+    const text = result.content?.[0]?.text;
+    if (typeof text === 'string') {
+      try { return JSON.parse(text); } catch { return { error: text }; }
+    }
+    return null;
+  }
+
+  function render(data) {
+    if (!data) return;
+    const badge = $('statusBadge');
+    if (data.error) {
+      badge.className = 'badge err';
+      badge.textContent = '派发受阻';
+      $('jobTitle').textContent = data.error;
+      $('jobMeta').textContent = data.draftId ? `已保留草稿：${data.draftId}` : '';
+      $('stopBtn').hidden = true;
+      reportSize();
+      return;
+    }
+    const job = data.job || data;
+    currentJob = job;
+    const statusMap = { running: '运行中', queued: '排队中', 'waiting-plan': '等待套餐', scheduled: '已派发', done: '已完成', failed: '失败', stopped: '已停止' };
+    const active = ['running', 'queued', 'waiting-plan', 'scheduled'].includes(job.status);
+    badge.className = 'badge ' + (job.status === 'failed' ? 'err' : 'ok');
+    badge.textContent = statusMap[job.status] || job.status || '已提交';
+    $('jobTitle').textContent = job.title || job.id || '星图任务';
+    const target = [job.agent, job.instance, job.model || job.plan].filter(Boolean).join(' · ');
+    const parts = [job.id ? `任务 ID：${job.id}` : '', target ? `执行目标：${target}` : '', job.cwd ? `目录：${job.cwd}` : ''].filter(Boolean);
+    $('jobMeta').textContent = parts.join(' | ');
+    $('stopBtn').hidden = !active || !job.id;
+    reportSize();
+  }
+
+  $('refreshBtn').addEventListener('click', async () => {
+    if (!currentJob?.id) return;
+    $('refreshBtn').disabled = true;
+    try {
+      const res = await rpcRequest('tools/call', { name: 'scheduler_status', arguments: { jobId: currentJob.id } });
+      render(extractPayload(res));
+    } finally {
+      $('refreshBtn').disabled = false;
+    }
+  });
+
+  $('stopBtn').addEventListener('click', async () => {
+    if (!currentJob?.id) return;
+    $('stopBtn').disabled = true;
+    try {
+      const res = await rpcRequest('tools/call', { name: 'scheduler_stop', arguments: { jobId: currentJob.id } });
+      render(extractPayload(res));
+    } finally {
+      $('stopBtn').disabled = false;
+    }
+  });
+
+  window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.id !== undefined && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message || 'RPC Error'));
+      else resolve(msg.result);
+      return;
+    }
+    if (msg.method === 'ui/notifications/host-context-changed') {
+      const theme = msg.params?.theme;
+      if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+    } else if (msg.method === 'ui/notifications/tool-result') {
+      render(extractPayload(msg.params));
+    } else if (msg.method === 'ui/resource-teardown' && msg.id !== undefined) {
+      postRpc({ jsonrpc: '2.0', id: msg.id, result: {} });
+    }
+  });
+
+  reportSize();
+  rpcRequest('ui/initialize', {
+    protocolVersion: '2026-01-26',
+    appInfo: { name: 'xingtu-scheduler-card', version: '1.0.0' },
+    appCapabilities: {},
+  }).then((res) => {
+    const theme = res?.hostContext?.theme;
+    if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+    postRpc({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
+    reportSize();
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>
