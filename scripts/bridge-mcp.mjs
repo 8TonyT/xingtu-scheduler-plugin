@@ -212,6 +212,9 @@ export const TOOLS = [
       properties: {},
       additionalProperties: false,
     },
+    _meta: {
+      ui: { visibility: ['model', 'app'] },
+    },
   },
 ];
 
