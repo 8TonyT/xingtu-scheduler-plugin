@@ -204,6 +204,15 @@ export const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'scheduler_shutdown',
+    description: '优雅关闭本机星图调度台后台服务（退出监听端口，不会触发 Sidecar 重启）。',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+  },
 ];
 
 const defaultSleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -661,6 +670,16 @@ export function createBridgeHandler({
         return toolErr(r.json?.error ?? `交办总管失败（HTTP ${r.status}）`, { status: r.status });
       }
       return toolOk(r.json);
+    }
+
+    if (name === 'scheduler_shutdown') {
+      try {
+        const r = await request({ port, method: 'POST', path: '/api/shutdown', body: {}, timeoutMs: 5_000 });
+        if (r.status === 200) return toolOk({ ok: true, message: '星图调度台后台服务已关闭' });
+        return toolErr(`关闭服务返回 HTTP ${r.status}`);
+      } catch {
+        return toolOk({ ok: true, message: '星图调度台后台服务未运行（已处于关闭状态）' });
+      }
     }
 
     return toolErr(`未知工具：${name}`);
