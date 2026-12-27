@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "星图调度台独立插件：支持 Antigravity 原生插件（MCP Apps 侧边栏 + Sidecar + 主管模式 Agent）与 Codex MCP/Skill 接入。",
   "type": "module",
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.1",
   "repository": {
     "type": "git",
     "url": "https://github.com/8TonyT/xingtu-scheduler-plugin.git"
